@@ -383,14 +383,22 @@ function ContactForm() {
           body: { _subject: subject, _template: 'table', _captcha: 'false', ...data },
         };
 
-    const res = await fetch(request.url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(request.body),
-    });
-    const json = await res.json();
-    // Web3Forms returns success: true, FormSubmit returns success: "true".
-    if (!res.ok || String(json.success) !== 'true') throw new Error(json.message);
+    // Give up after 15s so the button never stays on "Sending…" forever.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(request.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(request.body),
+        signal: controller.signal,
+      });
+      const json = await res.json();
+      // Web3Forms returns success: true, FormSubmit returns success: "true".
+      if (!res.ok || String(json.success) !== 'true') throw new Error(json.message);
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
   const onSubmit = async (ev) => {
@@ -462,7 +470,16 @@ function ContactForm() {
       </button>
       {status === 'error' && (
         <p className="form-error" role="alert">
-          Something went wrong. Please email me directly at <EmailLink />.
+          Sorry, the message couldn't be sent. Please email me at <EmailLink />
+          {p.contact.phone && (
+            <>
+              {' '}or{' '}
+              <a href={whatsappLink(`Hi ${p.shortName}, I'd like to discuss a project.`)} target="_blank" rel="noreferrer">
+                message me on WhatsApp
+              </a>
+            </>
+          )}
+          .
         </p>
       )}
     </form>
