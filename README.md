@@ -7,6 +7,11 @@ Edit **`src/profile.js`**. It's the only file you need to change.
 - **GitHub:** set `contact.github`
 - **Certifications / Projects:** add items to the arrays (the sections show up automatically)
 - **Education:** fill in `school` and `period`
+- **Phone / WhatsApp:** set `contact.phone` (country code + number, digits only) and `contact.phoneDisplay`
+- **Contact form:** get a free access key at https://web3forms.com and paste it into `contact.web3formsKey`.
+  Without a key, the form opens the visitor's email app with their message filled in.
+- **Freelance details:** edit `freelance.highlights`, `freelance.process` and `freelance.faq`
+  (response time, turnaround, payment terms, FAQ)
 
 ## Run locally
     npm install
