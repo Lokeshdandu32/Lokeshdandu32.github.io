@@ -17,6 +17,18 @@ const years = yearsOfExperience();
 const whatsappLink = (text) =>
   p.contact.phone ? `https://wa.me/${p.contact.phone}?text=${encodeURIComponent(text)}` : '';
 
+// Opens a Gmail compose window in the browser instead of the default mail app (e.g. Outlook).
+const gmailLink = (subject = '', body = '') =>
+  `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(p.contact.email)}` +
+  (subject ? `&su=${encodeURIComponent(subject)}` : '') +
+  (body ? `&body=${encodeURIComponent(body)}` : '');
+
+const EmailLink = ({ subject = 'Freelance enquiry', children }) => (
+  <a href={gmailLink(subject)} target="_blank" rel="noreferrer">
+    {children ?? p.contact.email}
+  </a>
+);
+
 const Icon = ({ children }) => <span aria-hidden="true">{children}</span>;
 
 function Nav() {
@@ -142,7 +154,7 @@ function Section({ id, title, kicker, children, alt }) {
 }
 
 function About() {
-  const { email, phoneDisplay, phone } = p.contact;
+  const { phoneDisplay, phone } = p.contact;
   return (
     <Section id="about" kicker="About me" title="Who I am">
       <div className="about-grid">
@@ -176,7 +188,7 @@ function About() {
           </li>
           <li>
             <strong>Email</strong>
-            <a href={`mailto:${email}`}>{email}</a>
+            <EmailLink />
           </li>
           {phone && (
             <li>
@@ -353,39 +365,45 @@ function Projects() {
 }
 
 function ContactForm() {
-  const { email, web3formsKey } = p.contact;
+  const { web3formsKey } = p.contact;
   const [status, setStatus] = useState('idle'); // idle | sending | sent | error
+
+  // Sends the message straight to your inbox; the visitor never leaves the page.
+  // Uses Web3Forms when a key is set, otherwise FormSubmit (no sign-up: the very first
+  // message triggers a one-time "Activate form" email to p.contact.email).
+  const send = async (data) => {
+    const subject = `Freelance enquiry from ${data.name}`;
+    const request = web3formsKey
+      ? {
+          url: 'https://api.web3forms.com/submit',
+          body: { access_key: web3formsKey, subject, from_name: 'Portfolio website', ...data },
+        }
+      : {
+          url: `https://formsubmit.co/ajax/${p.contact.email}`,
+          body: { _subject: subject, _template: 'table', _captcha: 'false', ...data },
+        };
+
+    const res = await fetch(request.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(request.body),
+    });
+    const json = await res.json();
+    // Web3Forms returns success: true, FormSubmit returns success: "true".
+    if (!res.ok || String(json.success) !== 'true') throw new Error(json.message);
+  };
 
   const onSubmit = async (ev) => {
     ev.preventDefault();
-    const data = Object.fromEntries(new FormData(ev.target));
-    if (data.botcheck) return; // spam bot filled the hidden field
-
-    // No form backend configured: open the visitor's email app with the message filled in.
-    if (!web3formsKey) {
-      const body = `Name: ${data.name}\nEmail: ${data.email}\nProject type: ${data.type}\nBudget: ${data.budget}\n\n${data.message}`;
-      window.location.href = `mailto:${email}?subject=${encodeURIComponent(
-        `Freelance enquiry from ${data.name}`
-      )}&body=${encodeURIComponent(body)}`;
-      return;
-    }
+    const form = ev.currentTarget;
+    const { botcheck, ...data } = Object.fromEntries(new FormData(form));
+    if (botcheck) return; // spam bot filled the hidden field
 
     setStatus('sending');
     try {
-      const res = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          access_key: web3formsKey,
-          subject: `Freelance enquiry from ${data.name}`,
-          from_name: 'Portfolio website',
-          ...data,
-        }),
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.message);
+      await send(data);
       setStatus('sent');
-      ev.target.reset();
+      form.reset();
     } catch {
       setStatus('error');
     }
@@ -444,7 +462,7 @@ function ContactForm() {
       </button>
       {status === 'error' && (
         <p className="form-error" role="alert">
-          Something went wrong. Please email me directly at <a href={`mailto:${email}`}>{email}</a>.
+          Something went wrong. Please email me directly at <EmailLink />.
         </p>
       )}
     </form>
@@ -452,7 +470,7 @@ function ContactForm() {
 }
 
 function Contact() {
-  const { email, phone, phoneDisplay, linkedin, github } = p.contact;
+  const { phone, phoneDisplay, linkedin, github } = p.contact;
   const wa = whatsappLink(`Hi ${p.shortName}, I'd like to discuss a project.`);
   return (
     <section id="contact" className="section contact reveal">
@@ -469,7 +487,7 @@ function Contact() {
           <ul className="contact-list">
             <li>
               <strong>Email</strong>
-              <a href={`mailto:${email}?subject=Freelance%20enquiry`}>{email}</a>
+              <EmailLink />
             </li>
             {phone && (
               <li>
@@ -546,7 +564,7 @@ export default function App() {
               GitHub
             </a>
           )}
-          <a href={`mailto:${p.contact.email}`}>Email</a>
+          <EmailLink>Email</EmailLink>
         </div>
         © {new Date().getFullYear()} {p.name} · Built with React
       </footer>
