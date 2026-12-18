@@ -368,34 +368,42 @@ function ContactForm() {
   const { web3formsKey } = p.contact;
   const [status, setStatus] = useState('idle'); // idle | sending | sent | error
 
+  // Sends the message straight to your inbox; the visitor never leaves the page.
+  // Uses Web3Forms when a key is set, otherwise FormSubmit (no sign-up: the very first
+  // message triggers a one-time "Activate form" email to p.contact.email).
+  const send = async (data) => {
+    const subject = `Freelance enquiry from ${data.name}`;
+    const request = web3formsKey
+      ? {
+          url: 'https://api.web3forms.com/submit',
+          body: { access_key: web3formsKey, subject, from_name: 'Portfolio website', ...data },
+        }
+      : {
+          url: `https://formsubmit.co/ajax/${p.contact.email}`,
+          body: { _subject: subject, _template: 'table', _captcha: 'false', ...data },
+        };
+
+    const res = await fetch(request.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(request.body),
+    });
+    const json = await res.json();
+    // Web3Forms returns success: true, FormSubmit returns success: "true".
+    if (!res.ok || String(json.success) !== 'true') throw new Error(json.message);
+  };
+
   const onSubmit = async (ev) => {
     ev.preventDefault();
-    const data = Object.fromEntries(new FormData(ev.target));
-    if (data.botcheck) return; // spam bot filled the hidden field
-
-    // No form backend configured: open Gmail in a new tab with the message filled in.
-    if (!web3formsKey) {
-      const body = `Name: ${data.name}\nEmail: ${data.email}\nProject type: ${data.type}\nBudget: ${data.budget}\n\n${data.message}`;
-      window.open(gmailLink(`Freelance enquiry from ${data.name}`, body), '_blank', 'noopener');
-      return;
-    }
+    const form = ev.currentTarget;
+    const { botcheck, ...data } = Object.fromEntries(new FormData(form));
+    if (botcheck) return; // spam bot filled the hidden field
 
     setStatus('sending');
     try {
-      const res = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          access_key: web3formsKey,
-          subject: `Freelance enquiry from ${data.name}`,
-          from_name: 'Portfolio website',
-          ...data,
-        }),
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.message);
+      await send(data);
       setStatus('sent');
-      ev.target.reset();
+      form.reset();
     } catch {
       setStatus('error');
     }

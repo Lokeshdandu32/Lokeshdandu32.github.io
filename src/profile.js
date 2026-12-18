@@ -135,8 +135,10 @@ const profile = {
     phoneDisplay: '+91 62815 90145',
     linkedin: 'https://www.linkedin.com/in/lokesh-dandu-6b1a17185/',
     github: 'https://github.com/Lokeshdandu32',
-    // Free form backend: get an access key at https://web3forms.com (just enter your email)
-    // and paste it here. Without a key, the form opens the visitor's email app instead.
+    // The contact form sends messages straight to `email` above, without opening any mail app.
+    // It works with no key (via FormSubmit): the FIRST message sends you a one-time
+    // "Activate form" email; click the link in it and every later message arrives normally.
+    // Optional: paste a free https://web3forms.com access key here to use Web3Forms instead.
     web3formsKey: '',
   },
 };
