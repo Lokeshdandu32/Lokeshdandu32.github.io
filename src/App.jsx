@@ -17,6 +17,18 @@ const years = yearsOfExperience();
 const whatsappLink = (text) =>
   p.contact.phone ? `https://wa.me/${p.contact.phone}?text=${encodeURIComponent(text)}` : '';
 
+// Opens a Gmail compose window in the browser instead of the default mail app (e.g. Outlook).
+const gmailLink = (subject = '', body = '') =>
+  `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(p.contact.email)}` +
+  (subject ? `&su=${encodeURIComponent(subject)}` : '') +
+  (body ? `&body=${encodeURIComponent(body)}` : '');
+
+const EmailLink = ({ subject = 'Freelance enquiry', children }) => (
+  <a href={gmailLink(subject)} target="_blank" rel="noreferrer">
+    {children ?? p.contact.email}
+  </a>
+);
+
 const Icon = ({ children }) => <span aria-hidden="true">{children}</span>;
 
 function Nav() {
@@ -142,7 +154,7 @@ function Section({ id, title, kicker, children, alt }) {
 }
 
 function About() {
-  const { email, phoneDisplay, phone } = p.contact;
+  const { phoneDisplay, phone } = p.contact;
   return (
     <Section id="about" kicker="About me" title="Who I am">
       <div className="about-grid">
@@ -176,7 +188,7 @@ function About() {
           </li>
           <li>
             <strong>Email</strong>
-            <a href={`mailto:${email}`}>{email}</a>
+            <EmailLink />
           </li>
           {phone && (
             <li>
@@ -353,7 +365,7 @@ function Projects() {
 }
 
 function ContactForm() {
-  const { email, web3formsKey } = p.contact;
+  const { web3formsKey } = p.contact;
   const [status, setStatus] = useState('idle'); // idle | sending | sent | error
 
   const onSubmit = async (ev) => {
@@ -361,12 +373,10 @@ function ContactForm() {
     const data = Object.fromEntries(new FormData(ev.target));
     if (data.botcheck) return; // spam bot filled the hidden field
 
-    // No form backend configured: open the visitor's email app with the message filled in.
+    // No form backend configured: open Gmail in a new tab with the message filled in.
     if (!web3formsKey) {
       const body = `Name: ${data.name}\nEmail: ${data.email}\nProject type: ${data.type}\nBudget: ${data.budget}\n\n${data.message}`;
-      window.location.href = `mailto:${email}?subject=${encodeURIComponent(
-        `Freelance enquiry from ${data.name}`
-      )}&body=${encodeURIComponent(body)}`;
+      window.open(gmailLink(`Freelance enquiry from ${data.name}`, body), '_blank', 'noopener');
       return;
     }
 
@@ -444,7 +454,7 @@ function ContactForm() {
       </button>
       {status === 'error' && (
         <p className="form-error" role="alert">
-          Something went wrong. Please email me directly at <a href={`mailto:${email}`}>{email}</a>.
+          Something went wrong. Please email me directly at <EmailLink />.
         </p>
       )}
     </form>
@@ -452,7 +462,7 @@ function ContactForm() {
 }
 
 function Contact() {
-  const { email, phone, phoneDisplay, linkedin, github } = p.contact;
+  const { phone, phoneDisplay, linkedin, github } = p.contact;
   const wa = whatsappLink(`Hi ${p.shortName}, I'd like to discuss a project.`);
   return (
     <section id="contact" className="section contact reveal">
@@ -469,7 +479,7 @@ function Contact() {
           <ul className="contact-list">
             <li>
               <strong>Email</strong>
-              <a href={`mailto:${email}?subject=Freelance%20enquiry`}>{email}</a>
+              <EmailLink />
             </li>
             {phone && (
               <li>
@@ -546,7 +556,7 @@ export default function App() {
               GitHub
             </a>
           )}
-          <a href={`mailto:${p.contact.email}`}>Email</a>
+          <EmailLink>Email</EmailLink>
         </div>
         © {new Date().getFullYear()} {p.name} · Built with React
       </footer>
